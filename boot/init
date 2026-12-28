@@ -1,0 +1,26 @@
+#!/bin/busybox sh
+# initramfs: hand over to the microSD root; without a card, open a rescue shell on USB (nc 172.16.42.1 23).
+# The rescue shell has no password: whoever holds the USB cable owns the phone.
+B=/bin/busybox
+$B mkdir -p /proc /sys /dev /mnt; $B mount -t proc p /proc; $B mount -t sysfs s /sys; $B mount -t tmpfs d /dev
+$B --install -s /bin
+export PATH=/bin
+mdev -s; mkdir -p /dev/pts; mount -t devpts x /dev/pts
+exec >/dev/kmsg 2>&1
+i=0; while [ $i -lt 20 ]; do
+	mdev -s
+	if [ -e /dev/mmcblk1p1 ]; then
+		mount -t ext4 -o noatime /dev/mmcblk1p1 /mnt && [ -x /mnt/sbin/phone-init ] && break
+		umount /mnt 2>/dev/null
+	fi
+	i=$((i+1)); sleep 1
+done
+if [ -x /mnt/sbin/phone-init ]; then
+	exec >/dev/null 2>&1; umount -l /dev/pts; umount -l /proc; umount -l /sys; umount -l /dev
+	exec switch_root /mnt /sbin/phone-init
+fi
+U=/sys/class/android_usb/android0
+echo 0 >$U/enable; echo 18d1 >$U/idVendor; echo 4e23 >$U/idProduct; echo rndis >$U/functions; echo 02:00:00:00:00:02 >$U/f_rndis/ethaddr; echo 1 >$U/enable; sleep 2
+ifconfig rndis0 172.16.42.1 netmask 255.255.255.0 up || ifconfig usb0 172.16.42.1 netmask 255.255.255.0 up
+(while :; do nc -l -p 23 -e /bin/sh; sleep 1; done) &
+while :; do sleep 60; done

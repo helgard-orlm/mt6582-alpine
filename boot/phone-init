@@ -1,0 +1,14 @@
+#!/bin/busybox sh
+# PID 1 on the card: /sbin/phone-init. Your services: executable files in /etc/local.d/*.start
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TERM=linux
+mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t tmpfs dev /dev; mdev -s
+mkdir -p /dev/pts /dev/shm; mount -t devpts devpts /dev/pts; mount -t tmpfs shm /dev/shm; mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp
+echo /sbin/mdev >/proc/sys/kernel/hotplug 2>/dev/null
+hwclock -u -s 2>/dev/null; hostname phone; ifconfig lo 127.0.0.1 up; mkdir -p /var/log; exec >>/var/log/phone-init.log 2>&1; echo "=== boot $(date)"
+U=/sys/class/android_usb/android0
+echo 0 >$U/enable; echo 18d1 >$U/idVendor; echo 4e23 >$U/idProduct; echo rndis >$U/functions; echo 02:00:00:00:00:02 >$U/f_rndis/ethaddr; echo 1 >$U/enable
+i=0; N=; while [ $i -lt 10 ] && [ -z "$N" ]; do for n in rndis0 usb0; do [ -d /sys/class/net/$n ] && N=$n; done; sleep 1; i=$((i+1)); done
+[ -n "$N" ] && ifconfig $N 172.16.42.1 netmask 255.255.255.0 up
+mkdir -p /etc/dropbear; dropbear -R -s -p 22          # -s: keys only, put yours in /root/.ssh/authorized_keys
+for s in /etc/local.d/*.start; do [ -x "$s" ] && "$s"; done
+while :; do wait; sleep 5; done

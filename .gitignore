@@ -1,0 +1,6 @@
+*.bin
+*.img
+*.o
+/wmtup
+/wifi/wmtup
+__pycache__/

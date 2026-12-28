@@ -1,0 +1,14 @@
+#!/bin/sh
+# /etc/local.d/wifi.start - chip, wlan0, WPA, DHCP. Logs: /var/log/wmtup.log, /var/log/wifi.log
+(
+exec >/var/log/wifi.log 2>&1
+pidof wmtup >/dev/null || setsid /usr/local/bin/wmtup >/var/log/wmtup.log 2>&1 </dev/null &
+i=0
+while [ ! -d /sys/class/net/wlan0 ] && [ $i -lt 15 ]; do
+	sleep 2; [ -c /dev/wmtWifi ] && echo 1 >/dev/wmtWifi; i=$((i+1))
+done
+ifconfig wlan0 up || { echo "wlan0 did not appear"; exit 1; }
+iw dev wlan0 set power_save off
+pidof wpa_supplicant >/dev/null || wpa_supplicant -B -D nl80211 -i wlan0 -c /etc/wpa_supplicant/wpa_supplicant.conf
+pidof udhcpc >/dev/null || udhcpc -b -S -i wlan0
+) &
